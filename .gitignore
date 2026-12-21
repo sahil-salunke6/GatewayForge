@@ -1,0 +1,15 @@
+﻿node_modules/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+
+.claude/settings.local.json
+.claude/*.local.json
+
+.DS_Store
+Thumbs.db
