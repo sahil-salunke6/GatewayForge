@@ -1,0 +1,156 @@
+openapi: 3.1.0
+info:
+  title: TaskFlow API
+  version: 1.0.0
+  description: >
+    Create and list tasks (feature 001-task-create-list). Unknown routes and unsupported methods
+    receive Fastify's default 404 response, which is not described here (C-035). Fastify's own
+    request-body errors keep Fastify's status code (for example 413 or 415) and are returned in the
+    Error shape with code INVALID_BODY (research.md R-3).
+servers:
+  - url: http://127.0.0.1:3000
+paths:
+  /tasks:
+    post:
+      summary: Create a task
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+      responses:
+        '201':
+          description: Task created and saved (FR-010, FR-018)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: >
+            Invalid request (FR-003, FR-004, FR-009, FR-011, FR-021). Codes: INVALID_BODY,
+            UNSUPPORTED_FIELD, TITLE_REQUIRED, TITLE_NOT_TEXT, TITLE_TOO_LONG.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: A saved task already has this trimmed title (FR-005). Code TITLE_ALREADY_EXISTS.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: >
+            Request body is larger than Fastify's default 1 MiB limit (FR-011, PQ-3). Fastify's 413
+            status is kept; the body uses the Error shape with code INVALID_BODY. No task is created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: >
+            Request content type is not supported, for example application/xml (FR-011, PQ-3).
+            Fastify's 415 status is kept; the body uses the Error shape with code INVALID_BODY.
+            No task is created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: >
+            The task could not be saved (FR-013), code STORAGE_WRITE_FAILED, or an unexpected
+            error, code INTERNAL_ERROR. No task is created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      summary: List all tasks, newest first
+      operationId: listTasks
+      responses:
+        '200':
+          description: Every saved task, newest first; empty array when there are none (FR-014 to FR-017)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tasks]
+                additionalProperties: false
+                properties:
+                  tasks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Task'
+        '500':
+          description: >
+            An unexpected error, code INTERNAL_ERROR (research.md R-11: the application error
+            handler applies to every route).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    CreateTaskRequest:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          description: >
+            Trimmed before validation. After trimming, its JavaScript .length must be 1 to 200
+            (FR-004, C-022). .length counts UTF-16 code units, so an emoji such as "😀" counts as 2.
+            No JSON Schema minLength/maxLength is given here, because JSON Schema counts Unicode
+            code points instead: 101 "😀" is 101 code points but 202 UTF-16 code units, and the API
+            rejects it with TITLE_TOO_LONG.
+    Task:
+      type: object
+      required: [id, title, createdAt, status]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: >
+            Trimmed; JavaScript .length 1 to 200 (UTF-16 code units, FR-004, C-022). minLength and
+            maxLength above use JSON Schema semantics (Unicode code points), so they are a looser
+            bound than the API enforces: every saved title satisfies them, but a title within 200
+            code points can still exceed 200 UTF-16 code units and is rejected on create.
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-21T10:15:30.123Z'
+        status:
+          type: string
+          enum: [Pending]
+    Error:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+              enum:
+                - INVALID_BODY
+                - UNSUPPORTED_FIELD
+                - TITLE_REQUIRED
+                - TITLE_NOT_TEXT
+                - TITLE_TOO_LONG
+                - TITLE_ALREADY_EXISTS
+                - STORAGE_WRITE_FAILED
+                - INTERNAL_ERROR
+            message:
+              type: string
+              description: Names the problem input and the rule it broke (FR-011).

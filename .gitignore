@@ -4,6 +4,15 @@ coverage/
 *.log
 *.tsbuildinfo
 
+# Runtime task data (default ./data/tasks.json)
+/data/
+
+# Alternate data file from the quickstart's TASKFLOW_DATA_FILE example (./tmp/my-tasks.json)
+/tmp/
+
+# Local Claude Code session transcripts (kept on disk, not committed)
+/docs/claude-session-transcript*.txt
+
 .env
 .env.*
 !.env.example

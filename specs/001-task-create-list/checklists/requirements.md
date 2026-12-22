@@ -1,128 +1,89 @@
 # Specification Quality Checklist: Create and List Tasks
 
-**Purpose**: Validate the completeness, correctness and quality of the specification before planning
-**Created**: 2026-12-21 (rewritten 2026-12-21 against the final spec.md; updated 2026-12-21 to record the project owner's decisions on OD-1 to OD-9)
+**Purpose**: Validate the completeness, correctness and quality of the specification before implementation
+**Created**: 2026-12-21. **Rewritten 2026-12-22** against the simplified spec (constitution v2.0.0). The previous checklist, which covered the remediation round (FR-026 to FR-031, C-025 to C-033, OD-10, OD-11), is archived at `docs/archive/001-full-remediation/specs/001-task-create-list/checklists/requirements.md`.
 **Feature**: [spec.md](../spec.md)
 
-**Marker Semantics**: `[x]` means the criterion was checked against the current spec.md and is satisfied, not merely mentioned. `[ ]` means it is not satisfied, cannot be confirmed yet, or needs a decision from the project owner. A checked item does not mean any implementation work is done.
+**Marker semantics**: `[x]` means checked against the current spec.md and satisfied. `[ ]` means not satisfied, not yet confirmable, or waiting on the project owner. A checked item says nothing about implementation progress.
 
 ## Content Quality
 
-- [x] CHK001 No leftover template placeholders (`[FEATURE NAME]`, `[DATE]`, `$ARGUMENTS`, `ACTION REQUIRED`, template comments).
-- [x] CHK002 Each section heading appears once, and FR-001 to FR-025, SC-001 to SC-010, C-001 to C-024, A-1 to A-3 and OD-1 to OD-9 are each defined once.
-- [x] CHK003 No template example requirements (such as authentication method or data retention period) remain.
-- [x] CHK004 Implementation detail is limited to the confirmed constraints (C-001 to C-006) and the owner-approved JavaScript built-ins named in C-021 (`new Date().toISOString()`) and C-022 (`Intl.Segmenter`, also used by C-024), plus the owner-approved saved-entry property names `id`, `title`, `createdAt` and `status` (C-024). No source-code structure, internal classes, libraries or algorithms are prescribed. See Note 1.
-- [x] CHK005 Terminology suits the audience. Technical API terms are acceptable for this specification, as stated by the project owner. See Note 2.
-- [x] CHK006 All mandatory sections are completed: User Scenarios & Testing, Requirements, Success Criteria and Assumptions.
+- [x] CHK001 No template placeholders or template comments remain.
+- [x] CHK002 FR-001 to FR-025, FR-032, SC-001 to SC-010, C-001 to C-024, C-034 to C-037, A-1 to A-3 and OD-1 to OD-9 are each defined once. Removed IDs (FR-026 to FR-031, C-025 to C-033, SC-011, SC-012, OD-10, OD-11) are not reused or referenced.
+- [x] CHK003 Implementation detail is limited to owner-confirmed constraints: the stack (C-002 to C-006), `crypto.randomUUID()` (C-011), `toISOString()` (C-021), `.length` (C-022), the stored property names (FR-025), and the approved endpoint and response shapes (A-3). See Note 1.
+- [x] CHK004 Technical API terminology is acceptable to the owner. See Note 2.
+- [x] CHK005 Mandatory sections are complete: User Scenarios & Testing, Requirements, Success Criteria, Assumptions.
 
-## API Orientation
+## Scope and Simplification
 
-- [x] CHK007 All three user stories are written from the point of view of an API consumer.
-- [x] CHK008 Acceptance scenarios describe requests and responses only, with no screens, forms, clicks or browser actions.
-- [x] CHK009 The spec states that there is no frontend, browser interface or CLI (intro paragraph and C-002).
-
-## Confirmed Decisions
-
-- [x] CHK010 Technology stack is stated once and consistently: TaskFlow (C-001), REST API (C-002), Node.js (C-003), TypeScript (C-004), Fastify (C-005), local JSON file (C-006, FR-013, FR-018).
-- [x] CHK011 Title rules match the confirmed decisions without weakening: trim before validation (C-007, FR-002); reject missing, non-text, blank and whitespace-only (C-008, FR-003); accept up to 200 after trimming and reject over 200 (C-009, FR-004, SC-003); reject duplicate titles, compared exactly and case-sensitively after trimming, without creating or persisting a task (C-015, FR-005, US1-3, SC-010); count length in grapheme clusters after trimming (C-022, FR-004, US1-9, US2-8).
-- [x] CHK012 Pending status on creation (C-010, FR-008, SC-001), system-assigned identifier unique among currently saved tasks, with identical wording in C-011 and FR-006 and reuse prevention deferred to OD-2 (C-011, FR-006, SC-004) and system-assigned creation timestamp in ISO 8601 UTC (C-012, C-021, FR-007, US1-1) are specified.
-- [x] CHK013 Newest-first ordering is stated consistently in the US3 description, US3-3, US3-4, US3-5, US3-9, FR-016, SC-009 and C-013. No other ordering appears. Ordering is deterministic for concurrently created tasks and identical creation timestamps (C-013, FR-016, US3-9), without prescribing a tie-breaking mechanism.
-- [x] CHK014 Persistence across restarts is specified (C-014, FR-018, FR-019, US3-5, SC-005), including handling of a storage file missing at startup, created during startup with `[]` (C-018, FR-023, US3-7), and an unreadable or invalid one: invalid JSON syntax, non-array root, or any violation of the strict saved-task validation rules (C-019, C-024, FR-024, FR-025, US3-8, US3-10).
+- [x] CHK006 The spec matches the learning-project scope of constitution v2.0.0: no fsync, atomic replacement, crash recovery, fail-stop, platform checks, permission handling, request-body-size rules, custom 405 or grapheme counting (A-2, C-035, C-036).
+- [x] CHK007 Scope is create and list only. Update, complete and delete are excluded (FR-020, SC-008, A-2).
+- [x] CHK008 No scope expansion: authentication, descriptions, due dates, priorities, tags, search, filtering and pagination are absent (A-1, A-2).
+- [x] CHK009 The API is the only interface; no UI or CLI (intro, C-002).
 
 ## Requirement Completeness
 
-- [x] CHK015 No [NEEDS CLARIFICATION] markers remain. Every former open question is recorded under Open Decisions as Resolved or Deferred.
-- [x] CHK016 Successful creation returns the created task's details (FR-010).
-- [x] CHK017 Invalid requests, including requests with unsupported fields, produce a client-error response naming the input and rule, and do not create or persist a task (FR-011, FR-012, FR-021, US1-5, US2-1 to US2-8, SC-002).
-- [x] CHK018 A storage write failure is never reported as a success (FR-013, US1-6, SC-006).
-- [x] CHK019 An empty task list is a success response with an empty collection (FR-017, US3-1, SC-007).
-- [x] CHK020 Every FR names an observable outcome (response category, response content, list contents or list order) and is testable.
-- [x] CHK021 Edge cases are identified: boundary lengths, trimming, duplicate titles (rejected per C-015; exact, case-sensitive comparison after trimming; no task created or persisted), non-ASCII characters (grapheme counting, C-022), unsupported fields including consumer-supplied system fields (C-016), storage write failure, concurrent creates (C-017, C-020), missing storage file at startup (C-018), unreadable or invalid storage file (C-019), invalid saved task entries under strict validation (C-024, FR-025), identical creation timestamps (C-013, FR-016), identifier reuse (deferred, OD-2), update/delete requests.
-- [x] CHK022 Assumptions A-1 to A-3 follow from the feature description, confirmed decisions, or explicit deferral of API contract details to planning. None contradicts a recorded Open Decision; A-2 (authentication and user management out of scope) agrees with OD-9.
+- [x] CHK010 No `[NEEDS CLARIFICATION]` markers. OD-1 and OD-3 to OD-9 are resolved; OD-2 is explicitly deferred.
+- [x] CHK011 Title rules: trimmed before validation (FR-002); missing, non-text, empty and whitespace-only rejected (FR-003); 1–200 by `.length` after trimming (FR-004, C-022); duplicates rejected with 409, case-sensitive (FR-005, C-015).
+- [x] CHK012 System-owned values: `randomUUID()` identifier (FR-006), `toISOString()` timestamp (FR-007), status Pending (FR-008); client-supplied values rejected (FR-009, FR-021).
+- [x] CHK013 Feedback: success returns the task (FR-010); invalid input returns a client error naming the input and rule (FR-011) and saves nothing (FR-012).
+- [x] CHK014 Persistence: success only after the file write (FR-018, C-036); a failed write is never a success (FR-013); data survives restart (FR-019).
+- [x] CHK015 Startup: a missing file is created with `[]` (FR-023); an unreadable or invalid file, including any FR-025 rule violation, fails startup and is left unchanged (FR-024, FR-025). The file path defaults to `./data/tasks.json` and can be overridden with `TASKFLOW_DATA_FILE` (FR-032, C-037).
+- [x] CHK016 Listing: shared collection (FR-014, C-023), four fields per task (FR-015), newest first by creation order and stable across restarts (FR-016, C-013), empty collection when empty (FR-017).
+- [x] CHK017 Concurrency within the single instance: no duplicate titles and no lost successful creates (FR-022, C-017, C-020).
+- [x] CHK018 Edge cases are listed: 200/201 boundaries, untrimmed over-long titles, case-sensitive duplicates, emoji and `.length`, unsupported fields, write failure, concurrency, missing and invalid files, unknown routes, crash during write.
 
-## Scope Control
+## Testability and Success Criteria
 
-- [x] CHK023 Scope is limited to creating tasks, validating input and listing tasks. Update, complete and delete are excluded (FR-020, SC-008, A-2).
-- [x] CHK024 No scope expansion: authentication, user management, descriptions, due dates, priorities, tags, search, filtering and pagination are absent from the requirements (A-1, A-2).
-- [x] CHK025 Every FR, SC and constraint that depends on an Open Decision states exactly the owner's decision and no more: FR-004, FR-007, FR-009, FR-014, FR-021 to FR-025 and C-016 to C-024. No requirement answers the deferred OD-2 beyond its recorded scope (FR-006).
+- [x] CHK019 Every FR has an observable outcome and can be tested with unit or integration tests (constitution II).
+- [x] CHK020 Each success criterion states a measurable pass condition; none sets a performance target.
+- [x] CHK021 SC-006 (simulated write failure) and SC-005 (restart) need only control of the test environment, not knowledge of internals.
 
-## Open Decisions (Project-Owner Decisions Recorded 2026-12-21)
+## Traceability
 
-- [x] CHK026 OD-1: Unexpected consumer-supplied fields. **Resolved**: create requests containing unsupported fields are rejected with a client-error response; consumer-supplied identifier, creation timestamp and status are never accepted as task values (C-016, FR-009, FR-021, US1-5, US2-7, SC-002).
-- [x] CHK027 OD-2: Identifier reuse. **Deferred**: permanent prevention of identifier reuse is explicitly deferred; this feature guarantees only uniqueness among currently saved tasks, and task deletion is out of scope (C-011, FR-006, FR-020, Key Entities).
-- [x] CHK028 OD-3: Concurrent create requests. **Resolved**: handled safely within the single supported instance; duplicate-title validation and persistence protected against race conditions; no multi-instance or distributed locking (C-017, FR-022, US1-7, US1-8).
-- [x] CHK029 OD-4: Missing JSON file. **Resolved**: created during application startup and initialized with an empty array `[]` (C-018, FR-023, US3-7).
-- [x] CHK030 OD-5: Corrupted or unreadable JSON file. **Resolved**: application startup fails and the original file remains unchanged (never reset, repaired, partially loaded or overwritten) when the file is unreadable or invalid. Invalid means invalid JSON syntax, a non-array root value, or any violation of the strict saved-task validation rules approved as a clarification on 2026-12-21: exactly the four properties `id`, `title`, `createdAt`, `status`; non-empty string `id`; non-empty, already-trimmed `title` of 1-200 grapheme clusters (`Intl.Segmenter`); valid ISO 8601 UTC `createdAt` consistent with C-021; `status` exactly `"Pending"`; unique `id` values; unique `title` values (exact, case-sensitive, after trimming). No new Open Decision was created (C-019, C-024, FR-024, FR-025, US3-8, US3-10).
-- [x] CHK031 OD-6: Application instances. **Resolved**: one running TaskFlow instance supported; concurrent HTTP requests within it are allowed (C-020, FR-022).
-- [x] CHK032 OD-7: Timestamp format. **Resolved**: ISO 8601 in UTC, as produced by `new Date().toISOString()` (C-021, FR-007, US1-1).
-- [x] CHK033 OD-8: Unicode title length. **Resolved**: visible characters (grapheme clusters) counted with `Intl.Segmenter` after trimming; 1-200 limit unchanged (C-022, FR-004, US1-9, US2-8).
-- [x] CHK034 OD-9: Shared task collection. **Resolved**: all consumers share one collection; no consumer identity, authentication, ownership or separate collections (C-023, FR-014, US3-6).
+- [x] CHK022 Every FR traces to a source and to at least one acceptance scenario or success criterion:
 
-## Success Criteria Quality
-
-- [x] CHK035 Each success criterion states a measurable pass condition (100%, 0%, zero lost, identical values, a stated order, or no operation offered).
-- [x] CHK036 Success criteria are testable through observable API behaviour. SC-005 (restart) and SC-006 (simulated write failure) also need control of the test environment, not knowledge of internal design.
-- [x] CHK037 No unsupported performance targets. The only numbers are the confirmed 200-character limit and pass rates.
-- [x] CHK038 No success criterion depends on the deferred OD-2 or contradicts a resolved decision. SC-003 remains limited to ASCII titles; grapheme-cluster counting (OD-8) is covered by US1-9 and US2-8. SC-002 includes unsupported fields (OD-1).
-
-## Consistency and Traceability
-
-- [x] CHK039 Every FR traces to a confirmed need or decision and to at least one acceptance scenario or success criterion. "Description" means the feature description in the spec's Input line.
-
-  | FR | Source | Acceptance scenario | Success criterion |
-  |--------|--------|--------|--------|
+  | FR | Source | Scenario | SC |
+  |---|---|---|---|
   | FR-001 | Description; C-002 | US1-1 | SC-001 |
   | FR-002 | C-007 | US1-2 | SC-001 |
   | FR-003 | C-008 | US2-1, US2-2, US2-4 | SC-002 |
-  | FR-004 | C-009, C-022 | US1-4, US1-9, US2-3, US2-8 | SC-003 |
-  | FR-005 | C-015; C-007 (trim first) | US1-3, US1-7, US2-6 | SC-010 |
-  | FR-006 | C-011; OD-2 (deferred) | US1-1, US1-8 | SC-001, SC-004 |
+  | FR-004 | C-009, C-022 | US1-4, US2-3 | SC-003 |
+  | FR-005 | C-015 | US1-3, US1-7 | SC-010 |
+  | FR-006 | C-011 | US1-1, US1-8 | SC-001, SC-004 |
   | FR-007 | C-012, C-021 | US1-1 | SC-001 |
   | FR-008 | C-010 | US1-1 | SC-001 |
-  | FR-009 | C-011, C-012, C-010, C-016 | US1-5 | SC-002 |
-  | FR-010 | Description (clear feedback on success) | US1-1 | SC-001 |
-  | FR-011 | Description (clear feedback on invalid input) | US2-1 to US2-5 | SC-002 |
-  | FR-012 | Description; basic safe error handling | US2-6 | SC-002 |
-  | FR-013 | C-006; basic safe error handling | US1-6 | SC-006 |
-  | FR-014 | Description ("view a list"); C-002, C-023 | US3-2, US3-6 | SC-005, SC-007, SC-009 |
-  | FR-015 | Description (task fields) | US3-2 | SC-005 |
-  | FR-016 | C-013 | US3-3, US3-4, US3-5, US3-9 | SC-009 |
-  | FR-017 | Description ("view a list"), empty case | US3-1, US3-7 | SC-007 |
-  | FR-018 | C-006 | US1-6, US1-8, US3-5 | SC-005, SC-006 |
+  | FR-009 | C-016 | US1-5 | SC-002 |
+  | FR-010 | Description | US1-1 | SC-001 |
+  | FR-011 | Description | US2-1 to US2-5, US2-7 | SC-002 |
+  | FR-012 | Description | US2-6 | SC-002 |
+  | FR-013 | C-006, C-036 | US1-6 | SC-006 |
+  | FR-014 | Description; C-023 | US3-2, US3-6 | SC-005, SC-007, SC-009 |
+  | FR-015 | Description | US3-2 | SC-005 |
+  | FR-016 | C-013 | US3-3, US3-4, US3-5 | SC-009 |
+  | FR-017 | Description | US3-1, US3-7 | SC-007 |
+  | FR-018 | C-006, C-036 | US1-6, US1-8, US3-5 | SC-005, SC-006 |
   | FR-019 | C-014 | US3-5 | SC-005 |
-  | FR-020 | Description (update, complete, delete out of scope) | (edge case only) | SC-008 |
+  | FR-020 | Description; C-035 | (edge case) | SC-008 |
   | FR-021 | C-016 | US1-5, US2-7 | SC-002 |
-  | FR-022 | C-017, C-020 | US1-7, US1-8 | (scenario only) |
+  | FR-022 | C-017, C-020 | US1-7, US1-8 | SC-004 |
   | FR-023 | C-018 | US3-7 | (scenario only) |
-  | FR-024 | C-019, C-024 | US3-8, US3-10 | (scenario only) |
-  | FR-025 | C-024; C-015, C-021, C-022 | US3-10 | (scenario only) |
+  | FR-024 | C-019 | US3-8, US3-9 | (scenario only) |
+  | FR-025 | C-024 | US3-9 | (scenario only) |
+  | FR-032 | C-037 | US3-10 | (scenario only) |
 
-- [x] CHK040 Every success criterion traces to at least one FR:
+- [x] CHK023 Every SC traces to at least one FR (SC-001: FR-001/002/006/007/008/010; SC-002: FR-003/009/011/012/021; SC-003: FR-004; SC-004: FR-006, FR-022; SC-005: FR-018/019; SC-006: FR-013/018; SC-007: FR-017; SC-008: FR-020; SC-009: FR-016; SC-010: FR-005).
+- [x] CHK024 User stories, requirements, constraints, success criteria and assumptions do not contradict each other or constitution v2.0.0 (full read, 2026-12-22, after adding FR-032 and C-037).
+- [x] CHK025 Every task in tasks.md traces to an FR, a scenario, or a plan/constitution item; every FR has at least one task. tasks.md was regenerated on 2026-12-22 after the owner approved PQ-1 to PQ-5 (T001–T032, five-file layout, FR-032 covered by T006/T010) and checked with `/speckit-analyze` (all 26 FRs have test coverage; all except FR-020 have implementation tasks; FR-020 is a regression test only because Fastify's default 404 provides the behaviour; no critical findings).
 
-  | SC | Functional requirements |
-  |--------|--------|
-  | SC-001 | FR-001, FR-002, FR-006, FR-007, FR-008, FR-010 |
-  | SC-002 | FR-003, FR-009, FR-011, FR-012, FR-021 |
-  | SC-003 | FR-004 |
-  | SC-004 | FR-006 |
-  | SC-005 | FR-014, FR-015, FR-018, FR-019 |
-  | SC-006 | FR-013, FR-018 |
-  | SC-007 | FR-014, FR-017 |
-  | SC-008 | FR-020 |
-  | SC-009 | FR-014, FR-016 |
-  | SC-010 | FR-002, FR-005 |
+## Readiness
 
-- [x] CHK041 User stories, requirements, constraints, success criteria and assumptions do not contradict one another or the confirmed decisions (re-checked on 2026-12-21 after recording OD-1 to OD-9, again after the OD-4, OD-5, C-011/FR-006 and ordering corrections, and again after adding strict saved-task validation (C-024, FR-025), by full read and term search of spec.md).
-- [x] CHK042 Story priorities are justified, and each story can be tested independently.
-
-## Feature Readiness
-
-- [x] CHK043 User scenarios cover the primary flows: create, rejected create, list (empty, populated, newest-first order, deterministic order for identical timestamps, after restart), and the recorded decisions: unsupported fields, concurrent creates, grapheme counting, shared collection, missing and corrupted storage file, invalid saved task entries (US3-10).
-- [x] CHK044 All Open Decisions (OD-1 to OD-9) are resolved or explicitly deferred by the project owner. **Complete**: OD-1 and OD-3 to OD-9 resolved, OD-2 explicitly deferred, all recorded on 2026-12-21 (see CHK026 to CHK034).
-- [ ] CHK045 The implementation meets the Success Criteria. **Cannot be confirmed** until implementation and acceptance testing exist.
+- [x] CHK026 The spec's Status line records the owner's approval. **Done 2026-12-22**: it reads "**APPROVED** by the project owner on 2026-12-22", followed by an approval-history note that the approval was retrospective (see Note 3). Before that, it read "Planning is complete; this specification and plan.md are awaiting the project owner's approval."
+- [x] CHK027 The plan is approved by the owner, including PQ-1 to PQ-5. **Done 2026-12-22**: PQ-1 to PQ-5 were approved on 2026-12-22 (plan.md "Owner-Approved Planning Decisions" and research.md), and the plan as a whole was approved retrospectively on 2026-12-22, together with three accepted implementation deviations (plan.md "Approval history" and "Accepted Implementation Deviations").
+- [x] CHK028 The implementation meets the success criteria. **Done 2026-12-22**: T001–T033 are complete, 110 tests pass and the typecheck passes. All success criteria (SC-001 to SC-010) have been verified, including SC-002: follow-up task T033 strengthened the tests to assert that each client-error message names the problem, and corrected the 415 message.
 
 ## Notes
 
-1. **Technology in the spec (CHK004)**: The generic `/speckit-specify` check forbids naming languages and frameworks. The project owner has confirmed TaskFlow as a REST API on Node.js, TypeScript and Fastify with local JSON storage. These are recorded once, in Constraints. This is an approved deviation. The project owner also approved naming two JavaScript built-ins as the reference behaviour for resolved decisions: `new Date().toISOString()` for timestamps (C-021, OD-7) and `Intl.Segmenter` for title length (C-022, OD-8). Neither changes the technology stack.
-2. **Audience (CHK005)**: The project owner stated that technical terminology is acceptable and the spec should not be rewritten as a non-technical document.
-3. **Unchecked items**: CHK045 only (implementation-dependent; implementation has not started). CHK026 to CHK034 and CHK044 were checked on 2026-12-21 after the project owner resolved OD-1 and OD-3 to OD-9 and explicitly deferred OD-2.
+1. **Technology in the spec (CHK003)**: The generic Spec Kit rule forbids naming technologies in a spec. The owner confirmed the stack and the named built-ins as project decisions, recorded once in Constraints. This is an approved deviation.
+2. **Audience (CHK004)**: The owner said technical terms are fine and the spec should not be rewritten for a non-technical reader.
+3. **Approval history (CHK026, CHK027)**: The owner accepted the Stage 1 cleanup on 2026-12-21 and approved PQ-1 to PQ-5 on 2026-12-22, but neither spec.md nor plan.md recorded overall approval before implementation (T001–T032) went ahead at the owner's instruction, so the constitution Principle I gate was not met at the time. On 2026-12-22, after implementation and verification, the owner approved spec.md and plan.md retrospectively; both files now record that approval and its timing.
