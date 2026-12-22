@@ -1,0 +1,285 @@
+openapi: 3.1.0
+info:
+  title: TaskFlow API
+  version: 0.1.0
+  description: |
+    Create and list tasks (feature 001-task-create-list).
+    All API consumers share one task collection; there is no authentication (C-023).
+    Update, complete and delete operations do not exist (FR-020). Requests for them get
+    an error envelope and change no task:
+    - A path that no route defines (for example DELETE /tasks/{id}, GET /unknown) returns
+      404 NOT_FOUND. See components.responses.NotFound.
+    - A method other than GET or POST on the known path /tasks (for example PUT, PATCH,
+      DELETE, HEAD, OPTIONS) returns 405 METHOD_NOT_ALLOWED with the header
+      `Allow: GET, POST`. See components.responses.MethodNotAllowed.
+    A HEAD response carries the status and headers only, never a body.
+    404 and 405 take precedence over content-type and body checks: for example,
+    PUT /tasks with a text/plain body returns 405, not 415. These responses belong to
+    no operation, because OpenAPI describes only the operations that exist.
+    POST /tasks accepts only application/json; any other request content type, including
+    text/plain, returns 415 UNSUPPORTED_MEDIA_TYPE. See components.responses.UnsupportedMediaType.
+    Precedence for POST /tasks: 415, then 413, then 400.
+
+    Request bodies for POST /tasks (FR-030, FR-031):
+    - No body and no Content-Type: 400 INVALID_BODY "request body must be a JSON object".
+    - A body (non-zero Content-Length or Transfer-Encoding) with no Content-Type: 415.
+    - application/json with an empty body, invalid syntax, a length that does not match
+      Content-Length, or a prototype-pollution key: 400 INVALID_BODY "request body is
+      malformed: must be valid JSON". A prototype-pollution key is a "__proto__" key, or a
+      "constructor" object with its own "prototype" key, at any depth and in any escaped
+      spelling. {"constructor": 1} is an ordinary unsupported field.
+    - Valid JSON that is not an object: 400 INVALID_BODY "request body must be a JSON object".
+    - A body larger than 1,048,576 bytes: 413. A body of exactly 1,048,576 bytes is not
+      rejected for its size.
+
+    Durability and fail-stop (C-025, C-027, FR-026):
+    - A 201 is sent only after the task and the replacement of the storage file are durable.
+    - If the outcome of a save cannot be determined, the triggering request receives
+      500 STORAGE_OUTCOME_UNKNOWN: the task may or may not have been saved.
+    - The service then stops. Every queued and new request, on any path and with any method,
+      receives 503 SERVICE_UNAVAILABLE. The 503 takes precedence over 404, 405, 415, 413
+      and 400.
+    - The process exits with code 1 within five seconds.
+    - These responses carry `Connection: close`.
+servers:
+  - url: http://127.0.0.1:3000
+paths:
+  /tasks:
+    post:
+      operationId: createTask
+      summary: Create a task
+      description: |
+        Trims the title, validates it (see data-model.md, CreateTaskRequest), rejects duplicates
+        (exact, case-sensitive), assigns id/createdAt/status, persists atomically, then responds.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+            examples:
+              simple: { value: { title: Buy groceries } }
+              untrimmed: { value: { title: '  Call the bank  ' } }
+      responses:
+        '201':
+          description: Task created and persisted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+              example:
+                id: 3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c
+                title: Buy groceries
+                createdAt: '2026-12-21T10:15:30.123Z'
+                status: Pending
+        '400':
+          description: |
+            Invalid request. `error.code` is one of INVALID_BODY, UNSUPPORTED_FIELD,
+            TITLE_REQUIRED, TITLE_NOT_TEXT, TITLE_TOO_LONG.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              examples:
+                required: { value: { error: { code: TITLE_REQUIRED, field: title, message: title is required } } }
+                notText: { value: { error: { code: TITLE_NOT_TEXT, field: title, message: title must be text } } }
+                tooLong: { value: { error: { code: TITLE_TOO_LONG, field: title, message: title must be 200 characters or fewer } } }
+                unsupported: { value: { error: { code: UNSUPPORTED_FIELD, field: priority, message: 'unsupported field(s): priority; only title is allowed' } } }
+                malformed: { value: { error: { code: INVALID_BODY, message: 'request body is malformed: must be valid JSON' } } }
+                prototypeKey:
+                  summary: 'Body {"title":"x","__proto__":{}}; prototype-pollution keys are malformed JSON (F1)'
+                  value: { error: { code: INVALID_BODY, message: 'request body is malformed: must be valid JSON' } }
+                notObject: { value: { error: { code: INVALID_BODY, message: request body must be a JSON object } } }
+        '409':
+          description: A saved task already has exactly this (trimmed) title.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example: { error: { code: TITLE_ALREADY_EXISTS, field: title, message: 'a task with title "Buy groceries" already exists' } }
+        '413':
+          description: Request body exceeds 1,048,576 bytes (1 MiB, C-033). Exactly 1,048,576 bytes is not rejected for size.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example: { error: { code: BODY_TOO_LARGE, message: request body is too large } }
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          description: |
+            One of three cases:
+            - STORAGE_WRITE_FAILED: the task could not be saved. The stored file is provably
+              unchanged and no task was created. Includes a failure to reproduce the file's
+              permissions or ACLs (C-030). The service keeps running.
+            - INTERNAL_ERROR: an unexpected error, or a generated timestamp outside years
+              0000-9999 (A1). Nothing was saved.
+            - STORAGE_OUTCOME_UNKNOWN: the outcome of the save cannot be determined. The task
+              may or may not have been saved. The service fails stop: it stops accepting
+              requests and exits with code 1 within five seconds (FR-026). Sent with
+              `Connection: close`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              examples:
+                writeFailed: { value: { error: { code: STORAGE_WRITE_FAILED, message: 'the task could not be saved; please retry' } } }
+                outcomeUnknown: { value: { error: { code: STORAGE_OUTCOME_UNKNOWN, message: 'the task may or may not have been saved; the service is stopping' } } }
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    get:
+      operationId: listTasks
+      summary: List all tasks, newest first
+      description: |
+        Returns every saved task. Order: createdAt descending; ties broken by persisted
+        position (later-saved first). Deterministic across requests and restarts.
+      responses:
+        '200':
+          description: The task collection (possibly empty).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskList' }
+              examples:
+                empty: { value: { tasks: [] } }
+                some:
+                  value:
+                    tasks:
+                      - { id: 9a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d, title: C, createdAt: '2026-12-21T10:15:32.000Z', status: Pending }
+                      - { id: 8b2c3d4e-5f6a-4b7c-9d8e-1f2a3b4c5d6e, title: B, createdAt: '2026-12-21T10:15:31.000Z', status: Pending }
+                      - { id: 7c3d4e5f-6a7b-4c8d-ae9f-2a3b4c5d6e7f, title: A, createdAt: '2026-12-21T10:15:30.000Z', status: Pending }
+        '500':
+          description: Unexpected internal error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+components:
+  headers:
+    Allow:
+      description: The methods the requested path supports. For /tasks this is always `GET, POST`.
+      required: true
+      schema:
+        type: string
+        const: 'GET, POST'
+  responses:
+    NotFound:
+      description: |
+        No route defines the requested path, whatever the method (for example DELETE /tasks/{id}).
+        Takes precedence over content-type and body checks. Nothing is changed.
+        A HEAD request gets the status and headers only, with no body.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: NOT_FOUND, message: 'route DELETE /tasks/abc not found' } }
+    MethodNotAllowed:
+      description: |
+        The path /tasks exists, but the method is not GET or POST (for example PUT, PATCH,
+        DELETE, HEAD, OPTIONS). Always includes the Allow header. Takes precedence over
+        content-type and body checks (PUT /tasks with a text/plain body returns 405).
+        Nothing is changed. For HEAD the status and Allow header are the same, but the
+        response has no body; the content below applies to every other method.
+      headers:
+        Allow: { $ref: '#/components/headers/Allow' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: METHOD_NOT_ALLOWED, message: 'method PUT is not allowed on /tasks; allowed: GET, POST' } }
+    UnsupportedMediaType:
+      description: |
+        The request Content-Type is not application/json (for example text/plain,
+        application/x-www-form-urlencoded or multipart/form-data). Fastify's built-in
+        text/plain parser is removed, so text/plain also returns 415. Checked only after
+        the route (404) and method (405) checks. No task is created.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: UNSUPPORTED_MEDIA_TYPE, message: content-type must be application/json } }
+    ServiceUnavailable:
+      description: |
+        The service has failed stop after a save whose outcome could not be determined
+        (FR-026). Returned for create requests queued behind that save and for every new
+        request on any path and with any method. Takes precedence over 404, 405, 415, 413
+        and 400. No storage access occurs, so no task is created. The process exits with
+        code 1 within five seconds. A HEAD response has no body.
+      headers:
+        Connection:
+          description: Always `close`.
+          schema: { type: string, const: close }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: SERVICE_UNAVAILABLE, message: the service is stopping } }
+  schemas:
+    CreateTaskRequest:
+      type: object
+      description: |
+        Exactly one property. Title length is counted in grapheme clusters after trimming
+        (Intl.Segmenter), so maxLength below is informative only; the server enforces graphemes.
+      required: [title]
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+    Task:
+      type: object
+      required: [id, title, createdAt, status]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+          description: System-assigned; UUID v4 for tasks created by TaskFlow.
+        title:
+          type: string
+          minLength: 1
+          description: Trimmed; 1-200 grapheme clusters; unique (case-sensitive).
+        createdAt:
+          type: string
+          format: date-time
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$'
+          description: |
+            ISO 8601 UTC as produced by Date.prototype.toISOString(), canonical four-digit-year
+            form only (years 0000-9999). Expanded-year forms (+YYYYYY-..., -YYYYYY-...) are never
+            produced or accepted (C-021, A1).
+        status:
+          type: string
+          const: Pending
+    TaskList:
+      type: object
+      required: [tasks]
+      additionalProperties: false
+      properties:
+        tasks:
+          type: array
+          items: { $ref: '#/components/schemas/Task' }
+    ErrorResponse:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+              enum:
+                - INVALID_BODY
+                - UNSUPPORTED_FIELD
+                - TITLE_REQUIRED
+                - TITLE_NOT_TEXT
+                - TITLE_TOO_LONG
+                - TITLE_ALREADY_EXISTS
+                - BODY_TOO_LARGE
+                - UNSUPPORTED_MEDIA_TYPE
+                - NOT_FOUND
+                - METHOD_NOT_ALLOWED
+                - STORAGE_WRITE_FAILED
+                - STORAGE_OUTCOME_UNKNOWN
+                - SERVICE_UNAVAILABLE
+                - INTERNAL_ERROR
+            message:
+              type: string
+              description: Human-readable; names the problem input and the rule it broke (FR-011).
+            field:
+              type: string
+              description: The offending request field, when one applies.
