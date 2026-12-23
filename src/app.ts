@@ -2,6 +2,9 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { ApiError, errorBody } from "./errors.js";
 import { validateCreateTaskBody } from "./task.js";
 import { loadTaskStore } from "./task-store.js";
+import swagger from "@fastify/swagger";
+import swaggerUi from "@fastify/swagger-ui";
+import { resolve } from "node:path";
 
 export interface BuildAppOptions {
   /** Data file to use. When omitted: TASKFLOW_DATA_FILE if non-empty, else data/tasks.json (FR-032, PQ-5). */
@@ -21,6 +24,29 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const store = loadTaskStore(dataFile);
 
   const app = Fastify({ logger: options.logger ?? false });
+
+  // Serve the existing OpenAPI specification through Swagger UI.
+  await app.register(swagger, {
+    mode: "static",
+    specification: {
+      path: resolve(
+        process.cwd(),
+        "specs/001-task-create-list/contracts/openapi.yaml"
+      ),
+      baseDir: resolve(
+        process.cwd(),
+      "specs/001-task-create-list/contracts"
+      ),
+    },
+  });
+
+  await app.register(swaggerUi, {
+    routePrefix: "/docs",
+    uiConfig: {
+      docExpansion: "list",
+      deepLinking: true,
+    },
+  });
 
   // The one application error handler (research.md R-11). Only the code and a fixed or deliberate
   // message are sent; stack traces and file paths stay in the log. Unknown routes never reach it:
