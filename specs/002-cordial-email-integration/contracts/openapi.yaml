@@ -1,0 +1,144 @@
+# Design contract for feature 002. Not loaded at runtime: /docs is built from src/email/email.schema.ts.
+openapi: 3.1.0
+info:
+  title: Email Gateway API
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1:3000
+paths:
+  /api/v1/email/send:
+    post:
+      summary: Send an email request through Cordial
+      description: >
+        Validates the request, forwards it unchanged to Cordial and relays the response. Replace
+        [RECIPIENT_EMAIL] before sending. A valid request may send a real email.
+      operationId: sendEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+            example:
+              to:
+                contact:
+                  email: '[RECIPIENT_EMAIL]'
+                extVars:
+                  fn: first-name
+                  ln: last-name
+                  version: test
+              identifyBy: [email]
+      responses:
+        '400':
+          description: Invalid request, code INVALID_BODY; Cordial is not called. Or a 400 relayed from Cordial.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/GatewayError'
+                  - description: Cordial's own error body
+        '413':
+          description: Body larger than 1 MiB, code INVALID_BODY; Cordial is not called. Or a 413 relayed from Cordial.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/GatewayError'
+                  - description: Cordial's own error body
+        '415':
+          description: Unsupported content type, code INVALID_BODY; Cordial is not called. Or a 415 relayed from Cordial.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/GatewayError'
+                  - description: Cordial's own error body
+        '500':
+          description: Cordial is not configured, code CORDIAL_CONFIG_MISSING. Or a 500 relayed from Cordial.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/GatewayError'
+                  - description: Cordial's own error body
+        '502':
+          description: >
+            Cordial rejected the gateway's credentials (CORDIAL_AUTH_FAILED) or could not be reached
+            (CORDIAL_UNREACHABLE, also returned when Cordial answers 407). Or a 502 relayed from Cordial.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/GatewayError'
+                  - description: Cordial's own error body
+        '504':
+          description: No complete response within 10 seconds (CORDIAL_TIMEOUT). Or a 504 relayed from Cordial.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/GatewayError'
+                  - description: Cordial's own error body
+        default:
+          description: >
+            Any other Cordial response, including success, relayed with its status, content type and body. A 401 or
+            407 from Cordial is not relayed; see 502. A missing content type is sent as application/octet-stream,
+            and a malformed one may be. The gateway's credential is redacted from the content type and body.
+components:
+  schemas:
+    EmailRequest:
+      type: object
+      required: [to, identifyBy]
+      additionalProperties: false
+      properties:
+        to:
+          type: object
+          required: [contact, extVars]
+          additionalProperties: false
+          properties:
+            contact:
+              type: object
+              required: [email]
+              additionalProperties: false
+              properties:
+                email:
+                  type: string
+                  format: email
+            extVars:
+              type: object
+              required: [fn, ln, version]
+              additionalProperties: false
+              properties:
+                fn:
+                  type: string
+                ln:
+                  type: string
+                version:
+                  type: string
+        identifyBy:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            type: string
+            enum: [email]
+    GatewayError:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+              enum:
+                - INVALID_BODY
+                - CORDIAL_CONFIG_MISSING
+                - CORDIAL_AUTH_FAILED
+                - CORDIAL_UNREACHABLE
+                - CORDIAL_TIMEOUT
+            message:
+              type: string

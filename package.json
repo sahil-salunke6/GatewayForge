@@ -8,7 +8,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/src/server.js",
-    "test": "vitest run",
+    "test": "vitest run --dir tests",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
